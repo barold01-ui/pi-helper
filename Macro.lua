@@ -62,6 +62,8 @@ function PI_SetPITarget()
     -- Persisted per character so the target survives a /reload or relog
     PowerInfusionAssignmentsDB.mouseoverTargets[PI:GetPlayerName()] = name
     print("PI target set to: "..PI:ShortName(name))
+    -- Show and broadcast it now rather than on the next scan tick.
+    PI:RequestInstantScan()
 end
 
 -- Single entry point for "my PI target is now X": handles the whispers and

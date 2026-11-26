@@ -98,6 +98,43 @@ function PI:RequestFrameUpdate()
     C_Timer.After(0, RunQueuedUpdate)
 end
 
+-- Read our own PI target (macro or mouseover, per mode) and broadcast it if it
+-- changed. Shared by the ticker and the instant paths (macro saved, mouseover
+-- target set); BroadcastAssignment skips unchanged targets, so extra calls are
+-- cheap.
+local function ScanOwnTarget()
+    if PI.inCombat or not PI.playerIsPriest then return end
+    local db = PowerInfusionAssignmentsDB
+    local mode = db.piMode or 1
+    if mode == 1 then
+        -- Mode 1: scan macro for target
+        if not db.macroName or db.macroName == "" then return end
+        PI:ScanMacroAndSave()
+    else
+        -- Mode 2: use mouseover target from PI_SetPITarget macro
+        PI:ScanMouseoverAndSave()
+    end
+    if not db.testMode then
+        PI:BroadcastAssignment()
+    end
+end
+
+-- Instant rescan, e.g. right after the PI macro is saved. Only when the ticker
+-- would be scanning anyway (or in test mode), so this never broadcasts in
+-- situations the ticker deliberately skips. Coalesced to one pass per frame
+-- since UPDATE_MACROS can fire several times in a row.
+local instantScanQueued = false
+function PI:RequestInstantScan()
+    if instantScanQueued then return end
+    instantScanQueued = true
+    C_Timer.After(0, function()
+        instantScanQueued = false
+        if scanTicker or PowerInfusionAssignmentsDB.testMode then
+            ScanOwnTarget()
+        end
+    end)
+end
+
 local function StartScanTicker()
     if scanTicker then return end -- Already running
     scanTicker = C_Timer.NewTicker(3, function()
@@ -107,25 +144,8 @@ local function StartScanTicker()
         PI:RefreshZones()
         PI:CleanupStaleAssignments()
         PI:UpdateAssignmentFrameVisibility()
-        -- non priests don't need to broadcast, exit early
-        if not PI.playerIsPriest then return end
-
-        local mode = PowerInfusionAssignmentsDB.piMode or 1
-        if mode == 1 then
-            -- Mode 1: scan macro for target
-            if PowerInfusionAssignmentsDB.macroName and PowerInfusionAssignmentsDB.macroName ~= "" then
-                PI:ScanMacroAndSave()
-                if not PowerInfusionAssignmentsDB.testMode then
-                    PI:BroadcastAssignment()
-                end
-            end
-        else
-            -- Mode 2: use mouseover target from PI_SetPITarget macro
-            PI:ScanMouseoverAndSave()
-            if not PowerInfusionAssignmentsDB.testMode then
-                PI:BroadcastAssignment()
-            end
-        end
+        -- Fallback poll; macro saves and mouseover picks also scan instantly.
+        ScanOwnTarget()
     end)
 end
 
@@ -404,6 +424,9 @@ f:RegisterEvent("CHAT_MSG_RAID_LEADER")
 -- Only NEW_AREA: plain ZONE_CHANGED is a subzone change, which fires
 -- constantly while moving and never changes the zone we compare against.
 f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+-- Fires when a macro is saved, so a retargeted PI macro shows up immediately
+-- instead of on the next scan tick.
+f:RegisterEvent("UPDATE_MACROS")
 -- Player-only: own spec is readable, party/raid spec payloads are secret in combat.
 f:RegisterUnitEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
 
@@ -510,6 +533,8 @@ f:SetScript("OnEvent", function(self, event, ...)
         PI:RefreshZones()
         PI:CleanupStaleAssignments()
         PI:RequestFrameUpdate()
+    elseif event == "UPDATE_MACROS" then
+        if PI.fullName then PI:RequestInstantScan() end
     elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
         -- Swapping to/from a healer spec turns the notify feature on or off.
         RefreshNotify()

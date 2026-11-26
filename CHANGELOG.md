@@ -2,6 +2,10 @@
 
 All notable changes to Power Infusion Assignment Helper will be documented in this file.
 
+## [2.0.7]
+
+- Made the PI assignment UI update faster
+
 ## [2.0.6]
 
 - warnings on the assignment panel now name the players involved, e.g.
