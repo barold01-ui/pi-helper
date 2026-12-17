@@ -274,12 +274,18 @@ function PI:CreateAssignmentFrame()
     PI:UpdateFrameLock()
 end
 
+-- The warnings below only look at the rows the panel is showing (filled in by
+-- PushRow before they run). Checking every stored assignment meant a priest
+-- in another zone - hidden from the panel - could raise a warning naming a
+-- target nobody on screen was assigned to.
+
 -- Returns the list of targets assigned to more than one priest.
 function PI:CheckForDuplicateTargets()
     wipe(reuseTargetCounts)
     ResetList(dupeTargets)
-    for _, target in pairs(PowerInfusionAssignmentsDB.assignments) do
-        if target and target ~= "" then
+    for i = 1, reuseRowCount do
+        local target = reuseRows[i].full
+        if target then
             if reuseTargetCounts[target] then AddName(dupeTargets, target) end
             reuseTargetCounts[target] = true
         end
@@ -295,8 +301,9 @@ function PI:CheckTargetProblems(myZone)
     ResetList(wrongZoneTargets)
     if PowerInfusionAssignmentsDB.testMode then return missingTargets, wrongZoneTargets end
     myZone = myZone or GetZoneText() or ""
-    for _, target in pairs(PowerInfusionAssignmentsDB.assignments) do
-        if target and target ~= "" then
+    for i = 1, reuseRowCount do
+        local target = reuseRows[i].full
+        if target then
             if not PI:IsPlayerInGroup(target) then
                 AddName(missingTargets, target)
             elseif not PI:IsPlayerInZone(target, myZone) then
@@ -310,8 +317,9 @@ end
 -- Returns the list of targets who are healers or tanks.
 function PI:CheckForRoleWarnings()
     ResetList(roleTargets)
-    for _, target in pairs(PowerInfusionAssignmentsDB.assignments) do
-        if target and target ~= "" then
+    for i = 1, reuseRowCount do
+        local target = reuseRows[i].full
+        if target then
             local role = PI:GetRoleForName(target)
             -- In test mode, simulate a role warning for Tankwarrior (tank)
             if role == "HEALER" or role == "TANK"

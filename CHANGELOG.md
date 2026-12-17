@@ -2,6 +2,13 @@
 
 All notable changes to Power Infusion Assignment Helper will be documented in this file.
 
+## [2.0.8]
+
+- warnings on the assignment panel now only cover the priests shown on it.
+  A priest hidden for being in another zone could raise a "different zone"
+  warning naming a target nobody on the panel was assigned to
+- /pi debug now prints each priest's and target's zone
+
 ## [2.0.7]
 
 - Made the PI assignment UI update faster

@@ -262,6 +262,10 @@ function PI:DumpState()
         PI:Out(string.format("  [%s] -> %s  inGroup=%s sameZone=%s role=%s",
             player, tostring(target), tostring(PI:IsPlayerInGroup(player)),
             tostring(PI:IsPlayerInSameZone(player)), tostring(PI:GetRoleForName(target))))
+        -- The raw roster zones, so a priest vanishing from the panel can be
+        -- told apart: really elsewhere, or a zone-name mismatch.
+        PI:Out(string.format("      priestZone=%q targetZone=%q",
+            tostring(PI:GetZoneOfPlayer(player)), tostring(PI:GetZoneOfPlayer(target))))
     end
     if n == 0 then PI:Out("  (no assignments)") end
 end
